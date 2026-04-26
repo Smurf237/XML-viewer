@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XML Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            background: #181825;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border-bottom: 1px solid #313244;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            color: #89b4fa;
+            margin-right: 10px;
+        }
+
+        .header button, .header label {
+            background: #313244;
+            color: #cdd6f4;
+            border: 1px solid #45475a;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .header button:hover, .header label:hover {
+            background: #45475a;
+            border-color: #89b4fa;
+        }
+
+        .header input[type="file"] {
+            display: none;
+        }
+
+        .header .search-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: auto;
+        }
+
+        .header .search-box input {
+            background: #313244;
+            color: #cdd6f4;
+            border: 1px solid #45475a;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            width: 250px;
+            outline: none;
+        }
+
+        .header .search-box input:focus {
+            border-color: #89b4fa;
+        }
+
+        .header .search-box input::placeholder {
+            color: #6c7086;
+        }
+
+        /* Stats bar */
+        .stats-bar {
+            background: #11111b;
+            padding: 6px 20px;
+            font-size: 12px;
+            color: #6c7086;
+            border-bottom: 1px solid #313244;
+            display: flex;
+            gap: 20px;
+        }
+
+        .stats-bar span {
+            color: #a6adc8;
+        }
+
+        /* Main layout */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar - page list */
+        .sidebar {
+            width: 280px;
+            min-width: 280px;
+            background: #181825;
+            border-right: 1px solid #313244;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 10px 15px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #89b4fa;
+            border-bottom: 1px solid #313244;
+            background: #1e1e2e;
+        }
+
+        .sidebar-list {
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .sidebar-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #1e1e2e;
+            font-size: 13px;
+            transition: background 0.15s;
+        }
+
+        .sidebar-item:hover {
+            background: #313244;
+        }
+
+        .sidebar-item.active {
+            background: #313244;
+            border-left: 3px solid #89b4fa;
+        }
+
+        .sidebar-item .item-title {
+            color: #cdd6f4;
+            font-weight: 500;
+        }
+
+        .sidebar-item .item-meta {
+            color: #6c7086;
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        /* Content area */
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background: #181825;
+            border-bottom: 1px solid #313244;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #6c7086;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: #cdd6f4;
+            background: #1e1e2e;
+        }
+
+        .tab.active {
+            color: #89b4fa;
+            border-bottom-color: #89b4fa;
+        }
+
+        /* Tab content */
+        .tab-content {
+            flex: 1;
+            overflow: auto;
+            padding: 15px;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        /* Tree view */
+        .tree-node {
+            margin-left: 20px;
+            position: relative;
+        }
+
+        .tree-node::before {
+            content: '';
+            position: absolute;
+            left: -12px;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: #313244;
+        }
+
+        .tree-toggle {
+            display: inline-flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 3px 0;
+            user-select: none;
+        }
+
+        .tree-toggle .arrow {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            text-align: center;
+            line-height: 16px;
+            font-size: 10px;
+            color: #6c7086;
+            transition: transform 0.15s;
+            flex-shrink: 0;
+        }
+
+        .tree-toggle .arrow.open {
+            transform: rotate(90deg);
+        }
+
+        .tree-toggle .tag-name {
+            color: #89b4fa;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .tree-toggle .attr-name {
+            color: #f9e2af;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+
+        .tree-toggle .attr-value {
+            color: #a6e3a1;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .tree-text {
+            color: #cdd6f4;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            margin-left: 20px;
+            padding: 2px 6px;
+            background: #11111b;
+            border-radius: 3px;
+            max-width: 100%;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            display: block;
+            margin-top: 2px;
+            margin-bottom: 2px;
+        }
+
+        .tree-children {
+            display: none;
+        }
+
+        .tree-children.open {
+            display: block;
+        }
+
+        /* Raw XML view */
+        .raw-xml {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            color: #cdd6f4;
+            tab-size: 2;
+        }
+
+        .raw-xml .xml-tag {
+            color: #89b4fa;
+        }
+
+        .raw-xml .xml-attr-name {
+            color: #f9e2af;
+        }
+
+        .raw-xml .xml-attr-value {
+            color: #a6e3a1;
+        }
+
+        .raw-xml .xml-text {
+            color: #cdd6f4;
+        }
+
+        .raw-xml .xml-comment {
+            color: #6c7086;
+            font-style: italic;
+        }
+
+        /* Table view */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .data-table th {
+            background: #313244;
+            color: #89b4fa;
+            padding: 10px 12px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            border-bottom: 2px solid #45475a;
+        }
+
+        .data-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #313244;
+            max-width: 400px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .data-table tr:hover td {
+            background: #313244;
+        }
+
+        .data-table tr.highlight td {
+            background: #45475a;
+        }
+
+        /* Detail view */
+        .detail-section {
+            background: #181825;
+            border: 1px solid #313244;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+
+        .detail-section-header {
+            padding: 10px 15px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #89b4fa;
+            background: #11111b;
+            border-bottom: 1px solid #313244;
+        }
+
+        .detail-row {
+            display: flex;
+            padding: 8px 15px;
+            border-bottom: 1px solid #1e1e2e;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            width: 160px;
+            min-width: 160px;
+            color: #a6adc8;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .detail-value {
+            color: #cdd6f4;
+            font-size: 13px;
+            word-wrap: break-word;
+            flex: 1;
+        }
+
+        .detail-value a {
+            color: #89b4fa;
+            text-decoration: none;
+        }
+
+        .detail-value a:hover {
+            text-decoration: underline;
+        }
+
+        .wikitext-content {
+            background: #11111b;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 500px;
+            overflow: auto;
+            color: #cdd6f4;
+        }
+
+        /* Drop zone */
+        .drop-zone {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .drop-zone-inner {
+            border: 2px dashed #45475a;
+            border-radius: 16px;
+            padding: 60px 80px;
+            transition: all 0.3s;
+        }
+
+        .drop-zone-inner.drag-over {
+            border-color: #89b4fa;
+            background: rgba(137, 180, 250, 0.05);
+        }
+
+        .drop-zone-inner h2 {
+            color: #6c7086;
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone-inner p {
+            color: #45475a;
+            font-size: 14px;
+        }
+
+        .drop-zone-inner .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        /* Search highlight */
+        .search-highlight {
+            background: #f9e2af;
+            color: #1e1e2e;
+            border-radius: 2px;
+            padding: 0 2px;
+        }
+
+        /* Match count */
+        .match-count {
+            color: #f9e2af;
+            font-size: 12px;
+            padding: 8px 12px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #181825;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #45475a;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #585b70;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 200px;
+                min-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📄 XML Viewer</h1>
+        <label for="fileInput">📂 Open File</label>
+        <input type="file" id="fileInput" accept=".xml,.txt,.html,.xhtml,.svg,.rss,.atom">
+        <button onclick="expandAll()">➕ Expand All</button>
+        <button onclick="collapseAll()">➖ Collapse All</button>
+        <button onclick="copyRawXML()">📋 Copy XML</button>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Search content..." onkeyup="handleSearch(event)">
+            <button onclick="doSearch()">🔍</button>
+        </div>
+    </div>
+    <div class="stats-bar" id="statsBar">
+        <div>Ready — Open an XML file to begin</div>
+    </div>
+
+    <div class="main" id="mainArea">
+        <!-- Drop zone shown by default -->
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-zone-inner" id="dropInner">
+                <div class="icon">📄</div>
+                <h2>Drop XML file here</h2>
+                <p>Or click "Open File" above to browse</p>
+                <p style="margin-top:10px; color:#585b70;">Supports .xml, .txt, .html, .svg, .rss files</p>
+            </div>
+        </div>
+
+        <!-- Main viewer (hidden by default) -->
+        <div class="sidebar" id="sidebar" style="display:none;">
+            <div class="sidebar-header">📑 Elements / Pages</div>
+            <div class="sidebar-list" id="sidebarList"></div>
+        </div>
+        <div class="content" id="contentArea" style="display:none;">
+            <div class="tabs">
+                <div class="tab active" data-tab="detail" onclick="switchTab('detail')">📋 Detail</div>
+                <div class="tab" data-tab="tree" onclick="switchTab('tree')">🌳 Tree</div>
+                <div class="tab" data-tab="raw" onclick="switchTab('raw')">📝 Raw XML</div>
+                <div class="tab" data-tab="table" onclick="switchTab('table')">📊 Table</div>
+            </div>
+            <div class="tab-content">
+                <div class="tab-panel active" id="panel-detail"></div>
+                <div class="tab-panel" id="panel-tree"></div>
+                <div class="tab-panel" id="panel-raw"></div>
+                <div class="tab-panel" id="panel-table"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let xmlDoc = null;
+        let xmlString = '';
+        let pages = [];
+        let currentPageIndex = -1;
+
+        // File input handler
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) loadFile(file);
+        });
+
+        // Drag and drop
+        const dropZone = document.getElementById('dropZone');
+        const dropInner = document.getElementById('dropInner');
+
+        document.body.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            if (dropInner) dropInner.classList.add('drag-over');
+        });
+
+        document.body.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            if (dropInner) dropInner.classList.remove('drag-over');
+        });
+
+        document.body.addEventListener('drop', function(e) {
+            e.preventDefault();
+            if (dropInner) dropInner.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file) loadFile(file);
+        });
+
+        function loadFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                xmlString = e.target.result;
+                parseXML(xmlString, file.name);
+            };
+            reader.readAsText(file);
+        }
+
+        function parseXML(str, filename) {
+            const parser = new DOMParser();
+            xmlDoc = parser.parseFromString(str, 'text/xml');
+
+            const parseError = xmlDoc.querySelector('parsererror');
+            if (parseError) {
+                // Try as HTML if XML parsing fails
+                xmlDoc = parser.parseFromString(str, 'text/html');
+            }
+
+            // Hide drop zone, show viewer
+            document.getElementById('dropZone').style.display = 'none';
+            document.getElementById('sidebar').style.display = 'flex';
+            document.getElementById('contentArea').style.display = 'flex';
+
+            // Detect pages (MediaWiki) or top-level children
+            pages = [];
+            const pageElements = xmlDoc.querySelectorAll('page');
+            if (pageElements.length > 0) {
+                pageElements.forEach((page, idx) => {
+                    const title = getChildText(page, 'title') || `Page ${idx + 1}`;
+                    const ns = getChildText(page, 'ns') || '';
+                    const id = getChildText(page, 'id') || '';
+                    pages.push({ element: page, title, ns, id, index: idx });
+                });
+            } else {
+                // Use top-level children
+                const root = xmlDoc.documentElement;
+                if (root) {
+                    Array.from(root.children).forEach((child, idx) => {
+                        pages.push({
+                            element: child,
+                            title: child.tagName + (child.getAttribute('name') ? ` (${child.getAttribute('name')})` : ''),
+                            ns: '',
+                            id: idx.toString(),
+                            index: idx
+                        });
+                    });
+                }
+                if (pages.length === 0 && xmlDoc.documentElement) {
+                    pages.push({
+                        element: xmlDoc.documentElement,
+                        title: xmlDoc.documentElement.tagName,
+                        ns: '',
+                        id: '0',
+                        index: 0
+                    });
+                }
+            }
+
+            // Update stats
+            updateStats(filename);
+
+            // Build sidebar
+            buildSidebar();
+
+            // Build table view
+            buildTableView();
+
+            // Build full tree view
+            buildFullTree();
+
+            // Build raw XML
+            buildRawXML();
+
+            // Select first page
+            if (pages.length > 0) {
+                selectPage(0);
+            }
+        }
+
+        function getChildText(parent, tagName) {
+            for (let i = 0; i < parent.children.length; i++) {
+                if (parent.children[i].localName === tagName) {
+                    return parent.children[i].textContent;
+                }
+            }
+            return null;
+        }
+
+        function updateStats(filename) {
+            const root = xmlDoc.documentElement;
+            const allElements = xmlDoc.querySelectorAll('*');
+            const statsBar = document.getElementById('statsBar');
+            statsBar.innerHTML = `
+                <div>File: <span>${escapeHTML(filename)}</span></div>
+                <div>Root: <span>&lt;${root ? root.tagName : 'none'}&gt;</span></div>
+                <div>Pages/Sections: <span>${pages.length}</span></div>
+                <div>Total Elements: <span>${allElements.length}</span></div>
+                <div>Size: <span>${formatBytes(xmlString.length)}</span></div>
+            `;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function buildSidebar() {
+            const list = document.getElementById('sidebarList');
+            list.innerHTML = '';
+
+            pages.forEach((page, idx) => {
+                const item = document.createElement('div');
+                item.className = 'sidebar-item';
+                item.onclick = () => selectPage(idx);
+
+                const textBytes = page.element.querySelector('text');
+                const bytesStr = textBytes ? textBytes.getAttribute('bytes') : '';
+                const revId = getChildText(page.element, 'id') || '';
+
+                item.innerHTML = `
+                    <div class="item-title">${idx + 1}. ${escapeHTML(page.title)}</div>
+                    <div class="item-meta">ID: ${escapeHTML(page.id)}${bytesStr ? ' | ' + bytesStr + ' bytes' : ''}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function selectPage(idx) {
+            currentPageIndex = idx;
+            const page = pages[idx];
+
+            // Update sidebar active
+            document.querySelectorAll('.sidebar-item').forEach((item, i) => {
+                item.classList.toggle('active', i === idx);
+            });
+
+            // Build detail view
+            buildDetailView(page);
+        }
+
+        function buildDetailView(page) {
+            const panel = document.getElementById('panel-detail');
+            let html = '';
+
+            // Basic info
+            html += `<div class="detail-section">`;
+            html += `<div class="detail-section-header">📄 Basic Information</div>`;
+            html += detailRow('Title', getChildText(page.element, 'title') || 'N/A');
+            html += detailRow('Namespace', getChildText(page.element, 'ns') || 'N/A');
+            html += detailRow('ID', getChildText(page.element, 'id') || 'N/A');
+
+            const redirect = page.element.querySelector('redirect');
+            if (redirect) {
+                html += detailRow('Redirect', redirect.getAttribute('title') || 'Yes');
+            }
+            html += `</div>`;
+
+            // Revision info
+            const revision = page.element.querySelector('revision');
+            if (revision) {
+                html += `<div class="detail-section">`;
+                html += `<div class="detail-section-header">📝 Revision</div>`;
+                html += detailRow('Revision ID', getChildText(revision, 'id') || 'N/A');
+                html += detailRow('Parent ID', getChildText(revision, 'parentid') || 'N/A');
+                html += detailRow('Timestamp', getChildText(revision, 'timestamp') || 'N/A');
+
+                const contributor = revision.querySelector('contributor');
+                if (contributor) {
+                    html += detailRow('Username', getChildText(contributor, 'username') || 'N/A');
+                    html += detailRow('User ID', getChildText(contributor, 'id') || 'N/A');
+                    const ip = getChildText(contributor, 'ip');
+                    if (ip) html += detailRow('IP', ip);
+                }
+
+                const minor = revision.querySelector('minor');
+                if (minor) html += detailRow('Minor Edit', 'Yes');
+                html += detailRow('Comment', getChildText(revision, 'comment') || 'N/A');
+                html += detailRow('Model', getChildText(revision, 'model') || 'N/A');
+                html += detailRow('Format', getChildText(revision, 'format') || 'N/A');
+                html += detailRow('SHA1', getChildText(revision, 'sha1') || 'N/A');
+
+                const text = revision.querySelector('text');
+                if (text) {
+                    const bytes = text.getAttribute('bytes');
+                    html += detailRow('Text Size', bytes ? bytes + ' bytes' : 'N/A');
+                }
+                html += `</div>`;
+
+                // Content
+                if (text) {
+                    html += `<div class="detail-section">`;
+                    html += `<div class="detail-section-header">📄 Content</div>`;
+                    html += `<div class="wikitext-content">${escapeHTML(text.textContent || '')}</div>`;
+                    html += `</div>`;
+                }
+            }
+
+            // If no revision, show all child elements
+            if (!revision) {
+                html += `<div class="detail-section">`;
+                html += `<div class="detail-section-header">📋 Attributes & Children</div>`;
+
+                // Attributes
+                Array.from(page.element.attributes).forEach(attr => {
+                    html += detailRow(attr.name, attr.value);
+                });
+
+                // Children
+                Array.from(page.element.children).forEach(child => {
+                    if (child.children.length === 0) {
+                        html += detailRow(child.tagName, child.textContent);
+                    }
+                });
+
+                html += `</div>`;
+            }
+
+            panel.innerHTML = html;
+        }
+
+        function detailRow(label, value) {
+            return `<div class="detail-row">
+                <div class="detail-label">${escapeHTML(label)}</div>
+                <div class="detail-value">${escapeHTML(value || '')}</div>
+            </div>`;
+        }
+
+        function buildFullTree() {
+            const panel = document.getElementById('panel-tree');
+            panel.innerHTML = '';
+            if (xmlDoc && xmlDoc.documentElement) {
+                panel.appendChild(buildTreeNode(xmlDoc.documentElement, 0));
+            }
+        }
+
+        function buildTreeNode(node, depth) {
+            const container = document.createElement('div');
+            if (depth > 0) container.className = 'tree-node';
+
+            if (node.nodeType === Node.TEXT_NODE) {
+                const text = node.textContent.trim();
+                if (text) {
+                    const span = document.createElement('span');
+                    span.className = 'tree-text';
+                    span.textContent = text.length > 500 ? text.substring(0, 500) + '...' : text;
+                    container.appendChild(span);
+                }
+                return container;
+            }
+
+            if (node.nodeType !== Node.ELEMENT_NODE) return container;
+
+            const hasChildren = node.children.length > 0 || (node.textContent.trim() && node.childNodes.length > 0);
+
+            // Toggle
+            const toggle = document.createElement('div');
+            toggle.className = 'tree-toggle';
+
+            const arrow = document.createElement('span');
+            arrow.className = 'arrow';
+            arrow.textContent = hasChildren ? '▶' : '•';
+            toggle.appendChild(arrow);
+
+            const tagName = document.createElement('span');
+            tagName.className = 'tag-name';
+            tagName.textContent = `<${node.tagName}>`;
+            toggle.appendChild(tagName);
+
+            // Attributes
+            Array.from(node.attributes).forEach(attr => {
+                const attrName = document.createElement('span');
+                attrName.className = 'attr-name';
+                attrName.textContent = ` ${attr.name}=`;
+                toggle.appendChild(attrName);
+
+                const attrVal = document.createElement('span');
+                attrVal.className = 'attr-value';
+                const val = attr.value.length > 60 ? attr.value.substring(0, 60) + '...' : attr.value;
+                attrVal.textContent = `"${val}"`;
+                toggle.appendChild(attrVal);
+            });
+
+            container.appendChild(toggle);
+
+            // Children container
+            if (hasChildren) {
+                const childContainer = document.createElement('div');
+                childContainer.className = 'tree-children';
+
+                const autoOpen = depth < 1;
+                if (autoOpen) {
+                    childContainer.classList.add('open');
+                    arrow.classList.add('open');
+                }
+
+                Array.from(node.childNodes).forEach(child => {
+                    if (child.nodeType === Node.ELEMENT_NODE ||
+                        (child.nodeType === Node.TEXT_NODE && child.textContent.trim())) {
+                        childContainer.appendChild(buildTreeNode(child, depth + 1));
+                    }
+                });
+
+                container.appendChild(childContainer);
+
+                toggle.onclick = () => {
+                    childContainer.classList.toggle('open');
+                    arrow.classList.toggle('open');
+                };
+            }
+
+            return container;
+        }
+
+        function buildRawXML() {
+            const panel = document.getElementById('panel-raw');
+            const formatted = formatXML(xmlString);
+            panel.innerHTML = `<div class="raw-xml">${syntaxHighlight(formatted)}</div>`;
+        }
+
+        function formatXML(xml) {
+            let formatted = '';
+            let indent = '';
+            const tab = '  ';
+            xml.split(/>\s*</).forEach(function(node) {
+                if (node.match(/^\/\w/)) {
+                    indent = indent.substring(tab.length);
+                }
+                formatted += indent + '<' + node + '>\r\n';
+                if (node.match(/^<?\w[^>]*[^\/]$/) && !node.startsWith("?") && !node.startsWith("!")) {
+                    indent += tab;
+                }
+            });
+            return formatted.substring(1, formatted.length - 3);
+        }
+
+        function syntaxHighlight(xml) {
+            xml = escapeHTML(xml);
+            // Tags
+            xml = xml.replace(/(&lt;\/?[\w:\-]+)/g, '<span class="xml-tag">$1</span>');
+            xml = xml.replace(/(\/?\s*&gt;)/g, '<span class="xml-tag">$1</span>');
+            // Attributes
+            xml = xml.replace(/([\w:\-]+)(\s*=\s*)/g, '<span class="xml-attr-name">$1</span>$2');
+            // Attribute values
+            xml = xml.replace(/(&quot;[^&]*?&quot;)/g, '<span class="xml-attr-value">$1</span>');
+            return xml;
+        }
+
+        function buildTableView() {
+            const panel = document.getElementById('panel-table');
+
+            if (pages.length === 0) {
+                panel.innerHTML = '<p>No data to display</p>';
+                return;
+            }
+
+            // Detect if it's MediaWiki format
+            const isMediaWiki = xmlDoc.querySelector('page') !== null;
+
+            let html = '<table class="data-table"><thead><tr>';
+
+            if (isMediaWiki) {
+                html += '<th>#</th><th>Title</th><th>ID</th><th>NS</th><th>Revision ID</th><th>Timestamp</th><th>Contributor</th><th>Text Bytes</th>';
+            } else {
+                // Generic: show tag name and attributes
+                html += '<th>#</th><th>Tag</th><th>Attributes</th><th>Text Content</th>';
+            }
+
+            html += '</tr></thead><tbody>';
+
+            pages.forEach((page, idx) => {
+                html += `<tr onclick="selectPage(${idx})" style="cursor:pointer">`;
+
+                if (isMediaWiki) {
+                    const rev = page.element.querySelector('revision');
+                    const text = rev ? rev.querySelector('text') : null;
+                    const contrib = rev ? rev.querySelector('contributor') : null;
+
+                    html += `<td>${idx + 1}</td>`;
+                    html += `<td>${escapeHTML(page.title)}</td>`;
+                    html += `<td>${escapeHTML(page.id)}</td>`;
+                    html += `<td>${escapeHTML(page.ns)}</td>`;
+                    html += `<td>${escapeHTML(rev ? getChildText(rev, 'id') || '' : '')}</td>`;
+                    html += `<td>${escapeHTML(rev ? getChildText(rev, 'timestamp') || '' : '')}</td>`;
+                    html += `<td>${escapeHTML(contrib ? getChildText(contrib, 'username') || getChildText(contrib, 'ip') || '' : '')}</td>`;
+                    html += `<td>${escapeHTML(text ? text.getAttribute('bytes') || '' : '')}</td>`;
+                } else {
+                    const attrs = Array.from(page.element.attributes).map(a => `${a.name}="${a.value}"`).join(', ');
+                    const text = page.element.textContent.substring(0, 100);
+                    html += `<td>${idx + 1}</td>`;
+                    html += `<td>${escapeHTML(page.element.tagName)}</td>`;
+                    html += `<td>${escapeHTML(attrs)}</td>`;
+                    html += `<td>${escapeHTML(text)}${page.element.textContent.length > 100 ? '...' : ''}</td>`;
+                }
+
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            panel.innerHTML = html;
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.tab === tabName);
+            });
+            document.querySelectorAll('.tab-panel').forEach(p => {
+                p.classList.toggle('active', p.id === `panel-${tabName}`);
+            });
+        }
+
+        function expandAll() {
+            document.querySelectorAll('.tree-children').forEach(el => el.classList.add('open'));
+            document.querySelectorAll('.arrow').forEach(el => el.classList.add('open'));
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.tree-children').forEach(el => el.classList.remove('open'));
+            document.querySelectorAll('.arrow').forEach(el => el.classList.remove('open'));
+        }
+
+        function copyRawXML() {
+            if (xmlString) {
+                navigator.clipboard.writeText(xmlString).then(() => {
+                    alert('XML copied to clipboard!');
+                });
+            }
+        }
+
+        function handleSearch(e) {
+            if (e.key === 'Enter') doSearch();
+        }
+
+        function doSearch() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            if (!query || pages.length === 0) return;
+
+            const matches = [];
+            pages.forEach((page, idx) => {
+                const content = page.element.textContent.toLowerCase();
+                if (content.includes(query)) {
+                    matches.push(idx);
+                }
+            });
+
+            // Highlight matching sidebar items
+            document.querySelectorAll('.sidebar-item').forEach((item, idx) => {
+                if (matches.includes(idx)) {
+                    item.style.borderRight = '3px solid #f9e2af';
+                } else {
+                    item.style.borderRight = 'none';
+                }
+            });
+
+            // Jump to first match
+            if (matches.length > 0) {
+                selectPage(matches[0]);
+                document.querySelectorAll('.sidebar-item')[matches[0]].scrollIntoView({ block: 'nearest' });
+            }
+
+            // Show match count in stats
+            const statsBar = document.getElementById('statsBar');
+            const existing = statsBar.querySelector('.match-count');
+            if (existing) existing.remove();
+            const span = document.createElement('div');
+            span.className = 'match-count';
+            span.textContent = `🔍 ${matches.length} page(s) match "${query}"`;
+            statsBar.appendChild(span);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
